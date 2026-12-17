@@ -67,24 +67,6 @@ class core_renderer extends \theme_boost\output\core_renderer {
     }
 
     /**
-     * Renders a custom pix image from a specified template.
-     *
-     * @param object $output The output renderer instance.
-     * @param string $pixstring The identifier for the pix string to be rendered.
-     *
-     * @return string The rendered pix as a string.
-     */
-    public function render_custom_pix($output, string $pixstring): string {
-        // Define some needed var for ur template.
-        $template = new stdClass();
-        $template->pixstring = $pixstring;
-        return $output->render_from_template(
-            'theme_pimenko/pix',
-            $template,
-        );
-    }
-
-    /**
      *
      * Display activity navigation.
      *
