@@ -939,4 +939,22 @@ class core_renderer extends \theme_boost\output\core_renderer {
 
         return $html;
     }
+
+    /**
+     * Adds a body class on Moodle 5.3+ so the SCSS can target the new drawer layout of Boost.
+     *
+     * @param string|array $additionalclasses Extra classes for the body tag.
+     * @return string
+     */
+    public function body_attributes($additionalclasses = []) {
+        global $CFG;
+
+        if (!is_array($additionalclasses)) {
+            $additionalclasses = $additionalclasses === '' ? [] : explode(' ', $additionalclasses);
+        }
+        if ($CFG->branch >= 503) {
+            $additionalclasses[] = 'pimenko-moodle-503';
+        }
+        return parent::body_attributes($additionalclasses);
+    }
 }
