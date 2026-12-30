@@ -1,0 +1,77 @@
+# Copy this file to .github/workflows/ci.yml in the plugin repository,
+# then replace DigiDago with the GitHub organisation name.
+#
+# Development branches are named MOODLE_<version>_DEV, for example
+# MOODLE_405_DEV or MOODLE_50X_DEV. Release branches are MOODLE_*_STABLE,
+# main and master.
+#
+# | Event                     | Jobs                                   |
+# |---------------------------|----------------------------------------|
+# | PR to a DEV branch        | ci, security, version                  |
+# | Push to a DEV branch      | ci, security                           |
+# | PR to a release branch    | release, version                       |
+# | Weekly run                | ci, security on every release branch   |
+# | Manual run (any branch)   | ci, security                           |
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - "MOODLE_*_DEV"
+      - "MOODLE_*_STABLE"
+      - main
+      - master
+  push:
+    branches:
+      - "MOODLE_*_DEV"
+  # Every Friday: Moodle publishes its weekly builds on Thursdays.
+  # Tests and security checks run on main, master and every MOODLE_*_STABLE
+  # branch. Runs from the default branch's copy of this file.
+  schedule:
+    - cron: "17 4 * * 5"
+  # Manual run from the Actions tab, on the branch of your choice.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new commit on a PR cancels the previous run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Tests and code style. Tests only run for supported Moodle versions.
+  ci:
+    if: >-
+      ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || endsWith(github.base_ref || github.ref_name, '_DEV') }}
+    uses: DigiDago/moodle-ci/.github/workflows/plugin-ci.yml@main
+    with:
+      all-branches: ${{ github.event_name == 'schedule' }}
+
+  # Security checks. The weekly run sends its findings to the Security tab.
+  security:
+    if: >-
+      ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || endsWith(github.base_ref || github.ref_name, '_DEV') }}
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    uses: DigiDago/moodle-ci/.github/workflows/security.yml@main
+    with:
+      all-branches: ${{ github.event_name == 'schedule' }}
+
+  # version.php checks, on every PR.
+  version:
+    if: ${{ github.event_name == 'pull_request' }}
+    uses: DigiDago/moodle-ci/.github/workflows/version-check.yml@main
+
+  # PRs to release branches: source branch and CI results on the DEV branch.
+  release:
+    if: ${{ github.event_name == 'pull_request' && !endsWith(github.base_ref, '_DEV') }}
+    permissions:
+      contents: read
+      checks: read
+    uses: DigiDago/moodle-ci/.github/workflows/release-check.yml@main
