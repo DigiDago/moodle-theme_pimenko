@@ -17,9 +17,7 @@
 namespace theme_pimenko\output\core\navigation\views;
 
 use navigation_node;
-use format_horizontaltabs;
 use theme_config;
-use context_course;
 
 /**
  * custom secondary menu
@@ -30,221 +28,41 @@ use context_course;
  */
 class secondary extends \core\navigation\views\secondary {
     /**
-     * Load the course secondary navigation. Since we are sourcing all the info from existing objects that already do
-     * the relevant checks, we don't do it again here.
+     * Load the standard course secondary navigation, then hide "Participants"
+     * for the users not allowed by the theme settings (showparticipantscourse / listuserrole).
      *
      * @param navigation_node|null $rootnode The node where the course navigation nodes should be added into as children.
      *                                       If not explicitly defined, the nodes will be added to the secondary root
      *                                       node by default.
      */
     protected function load_course_navigation(?navigation_node $rootnode = null): void {
-        global $SITE, $OUTPUT, $USER, $DB, $CFG;
+        global $USER, $DB;
 
+        parent::load_course_navigation($rootnode);
         $rootnode = $rootnode ?? $this;
+
         $course = $this->page->course;
-        // Initialise the main navigation and settings nav.
-        // It is important that this is done before we try anything.
-        $settingsnav = $this->page->settingsnav;
-        $navigation = $this->page->navigation;
-
-        // Before Moodle 5.3 the secondary menu renders the node text as HTML, so the icon can be injected in the text.
-        // From Moodle 5.3 the node text is escaped: the text must be plain and the icon passed as a pix_icon.
-        $legacymenu = $CFG->branch < 503 || in_array($course->format, ['horizontaltabs', 'digidagotabs']);
-
-        $url = new \moodle_url(
-            '/course/view.php',
-            ['id' => $course->id],
-        );
-        $pix = null;
-        if ($course->format == 'horizontaltabs' || $course->format == 'digidagotabs') {
-            $firstnodeidentifier = get_string(
-                'learn',
-                'format_' . $course->format,
-            );
-            $pix = new \pix_icon(
-                't/grades',
-                $firstnodeidentifier,
-            );
-            if ($legacymenu) {
-                $system = \core\output\icon_system::instance(\core\output\icon_system::STANDARD);
-                $firstnodeidentifier =
-                    $system->render_pix_icon(
-                        $OUTPUT,
-                        $pix,
-                    ) . $firstnodeidentifier;
-                $pix = null;
-            }
-        } else {
-            $firstnodeidentifier = get_string('course');
-        }
-
-        $issitecourse = $course->id == $SITE->id;
-        if ($issitecourse) {
-            $firstnodeidentifier = get_string('home');
-            if ($frontpage = $settingsnav->get('frontpage')) {
-                $settingsnav = $frontpage;
-            }
-        }
-        $rootnode->add(
-            $firstnodeidentifier,
-            $url,
-            self::TYPE_COURSE,
-            null,
-            'coursehome',
-            $pix,
-        );
-
-        // Add custom secondary menu for digidagotabs and horizontaltabs course format.
-        if ($course->format == 'digidagotabs' || $course->format == 'horizontaltabs') {
-            $courseformat = course_get_format($course->id);
-            $tabs = $courseformat->get_tabs();
-            foreach ($tabs as $tab) {
-                if ($legacymenu) {
-                    if ($tab->icon) {
-                        $text =
-                            $OUTPUT->render_custom_pix(
-                                $OUTPUT,
-                                $tab->icon,
-                            ) . $tab->name;
-                    } else {
-                        $text = $tab->name;
-                    }
-                } else {
-                    $text = strip_tags($tab->name);
-                }
-                $rootnode->add(
-                    $text,
-                    $tab->url,
-                    self::TYPE_SECTION,
-                    null,
-                    $tab->name,
-                );
-                $sectiontabid = optional_param(
-                    'sectiontab',
-                    0,
-                    PARAM_INT,
-                );
-                if ($sectiontabid == $tab->url->get_param('sectiontab') && $tab->url->get_param('sectiontab') != null) {
-                    navigation_node::override_active_url($tab->url);
-                }
-            }
-        }
-
-        $nodes = $this->get_default_course_mapping();
-        $nodesordered = $this->get_leaf_nodes(
-            $settingsnav,
-            $nodes['settings'] ?? [],
-        );
-        $nodesordered += $this->get_leaf_nodes(
-            $navigation,
-            $nodes['navigation'] ?? [],
-        );
-        $this->add_ordered_nodes(
-            $nodesordered,
-            $rootnode,
-        );
-
-        // Hide participants node with theme settings ask for it.
         $theme = theme_config::load('pimenko');
+        $allowedroles = $theme->settings->listuserrole ?? '';
+        $isadmin = is_siteadmin($USER) && !is_role_switched($course->id);
+        $allowedtosee = $isadmin;
 
-        $allowedtosee = false;
-
-        if (!empty($theme->settings->showparticipantscourse)) {
-            if (is_siteadmin($USER) && !is_role_switched($course->id)) {
-                $allowedtosee = true;
-            } else if (is_role_switched($course->id)) {
-                $roleswitched = $DB->get_record(
-                    'role',
-                    ['id' => $USER->access['rsw'][$this->context->path]],
-                );
-                if (
-                    !empty($theme->settings->listuserrole) && strpos(
-                        $theme->settings->listuserrole,
-                        $roleswitched->shortname,
-                    ) !== false
-                ) {
-                    $allowedtosee = true;
-                }
+        if (!$allowedtosee && !empty($theme->settings->showparticipantscourse) && $allowedroles !== '') {
+            if (is_role_switched($course->id)) {
+                $roles = [$DB->get_record('role', ['id' => $USER->access['rsw'][$this->context->path]])];
             } else {
-                foreach (
-                    get_user_roles(
-                        $this->context,
-                        $USER->id,
-                    ) as $role
-                ) {
-                    if (
-                        !empty($theme->settings->listuserrole) && strpos(
-                            $theme->settings->listuserrole,
-                            $role->shortname,
-                        ) !== false
-                    ) {
-                        $allowedtosee = true;
-                    }
-                }
+                $roles = get_user_roles($this->context, $USER->id);
             }
-        } else if (is_siteadmin($USER)) {
-            if (!is_role_switched($course->id)) {
-                $allowedtosee = true;
+            foreach ($roles as $role) {
+                if ($role && strpos($allowedroles, $role->shortname) !== false) {
+                    $allowedtosee = true;
+                    break;
+                }
             }
         }
 
         if (!$allowedtosee) {
             $rootnode->children->remove('participants');
-        }
-
-        // Try to get any custom nodes defined by a user which may include containers.
-        $expectedcourseadmin = $this->get_expected_course_admin_nodes();
-        $courseadminnode = $settingsnav;
-        if (!$issitecourse) {
-            $courseadminnode = $settingsnav->get('courseadmin');
-        }
-
-        if ($courseadminnode) {
-            foreach ($courseadminnode->children as $other) {
-                if (
-                    array_search(
-                        $other->key,
-                        $expectedcourseadmin,
-                    ) === false
-                ) {
-                    $othernode = $this->get_first_action_for_node($other);
-                    $recursivenode = $othernode && !$rootnode->get($othernode->key) ? $othernode : $other;
-                    // Get the first node and check whether it's been added already.
-                    // Also check if the first node is an external link. If it is, add all children.
-                    $this->add_external_nodes_to_secondary(
-                        $recursivenode,
-                        $recursivenode,
-                        $rootnode,
-                    );
-                }
-            }
-        }
-
-        $coursecontext = \context_course::instance($course->id);
-        if (
-            has_capability(
-                'moodle/course:update',
-                $coursecontext,
-            )
-        ) {
-            $overflownode = $this->get_course_overflow_nodes($rootnode);
-            if (is_null($overflownode)) {
-                return;
-            }
-            $actionnode = $this->get_first_action_for_node($overflownode);
-            // All additional nodes will be available under the 'Course reuse' page.
-            $text = get_string('coursereuse');
-            $rootnode->add(
-                $text,
-                $actionnode->action,
-                navigation_node::TYPE_COURSE,
-                null,
-                'coursereuse',
-                new \pix_icon(
-                    't/edit',
-                    $text,
-                ),
-            );
         }
     }
 }

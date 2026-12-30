@@ -51,6 +51,41 @@ footer,
     }
 }
 
+// Moodle 5.3+: Boost adds side padding to #page and shrinks #page with a margin when a drawer opens.
+// Here #page keeps the full width (drawer room as padding) and the footer cancels this padding.
+@media (min-width: 992px) {
+    body.pimenko-moodle-503.pagelayout-standard #page.drawers,
+    body.pimenko-moodle-503.limitedwidth #page.drawers {
+        // Boost drawer.scss: reserve = 40px (toggle) or drawer width + edge gap + content gap - inset.
+        --pimenko-gap: calc(var(--mds-spacing-lg, 1.25rem) + 20px - var(--drawer-content-inset, calc(.5rem + 15px)));
+        --pimenko-left: calc(40px + var(--pimenko-gap));
+        --pimenko-right: calc(40px + var(--pimenko-gap));
+        padding-left: var(--pimenko-left);
+        padding-right: var(--pimenko-right);
+        transition: padding .2s ease;
+
+        &.show-drawer-left {
+            --pimenko-left: calc(285px + var(--pimenko-gap));
+            margin-left: 0;
+            padding-left: var(--pimenko-left);
+        }
+
+        &.show-drawer-right {
+            --pimenko-right: calc(315px + var(--pimenko-gap));
+            margin-right: 0;
+            padding-right: var(--pimenko-right);
+        }
+
+        #page-footer.footer-popover {
+            width: auto;
+            max-width: none;
+            margin-left: calc(-1 * var(--pimenko-left));
+            margin-right: calc(-1 * var(--pimenko-right));
+            transition: margin .2s ease;
+        }
+    }
+}
+
 .btn-footer-popover {
     bottom: 10px;
     position: fixed;
