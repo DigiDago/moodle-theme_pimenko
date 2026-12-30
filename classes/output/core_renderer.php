@@ -67,24 +67,6 @@ class core_renderer extends \theme_boost\output\core_renderer {
     }
 
     /**
-     * Renders a custom pix image from a specified template.
-     *
-     * @param object $output The output renderer instance.
-     * @param string $pixstring The identifier for the pix string to be rendered.
-     *
-     * @return string The rendered pix as a string.
-     */
-    public function render_custom_pix($output, string $pixstring): string {
-        // Define some needed var for ur template.
-        $template = new stdClass();
-        $template->pixstring = $pixstring;
-        return $output->render_from_template(
-            'theme_pimenko/pix',
-            $template,
-        );
-    }
-
-    /**
      *
      * Display activity navigation.
      *
@@ -956,5 +938,23 @@ class core_renderer extends \theme_boost\output\core_renderer {
         $html .= html_writer::end_div();
 
         return $html;
+    }
+
+    /**
+     * Adds a body class on Moodle 5.3+ so the SCSS can target the new drawer layout of Boost.
+     *
+     * @param string|array $additionalclasses Extra classes for the body tag.
+     * @return string
+     */
+    public function body_attributes($additionalclasses = []) {
+        global $CFG;
+
+        if (!is_array($additionalclasses)) {
+            $additionalclasses = $additionalclasses === '' ? [] : explode(' ', $additionalclasses);
+        }
+        if ($CFG->branch >= 503) {
+            $additionalclasses[] = 'pimenko-moodle-503';
+        }
+        return parent::body_attributes($additionalclasses);
     }
 }

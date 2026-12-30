@@ -206,7 +206,10 @@
     .coursename a.aalink {
         &:before {
             content: '\f19d';
-            font: normal normal normal 14px/1 FontAwesome;
+            font-family: var(--fa-style-family-classic, "Font Awesome 6 Free");
+            font-size: 14px;
+            font-weight: 900;
+            line-height: 1;
         }
     }
 
