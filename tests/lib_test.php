@@ -16,6 +16,7 @@
 
 namespace theme_pimenko;
 
+use PHPUnit\Framework\Attributes\CoversFunction;
 use theme_config;
 
 /**
@@ -24,8 +25,15 @@ use theme_config;
  * @package    theme_pimenko
  * @copyright  Pimenko 2024
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers \theme_pimenko\lib
  */
+#[CoversFunction('theme_pimenko_colorbrightness')]
+#[CoversFunction('theme_pimenko_get_extra_scss')]
+#[CoversFunction('theme_pimenko_get_fontawesome_icon_map')]
+#[CoversFunction('theme_pimenko_get_main_scss_content')]
+#[CoversFunction('theme_pimenko_hex2rgb')]
+#[CoversFunction('theme_pimenko_hex2rgba')]
+#[CoversFunction('theme_pimenko_process_css')]
+#[CoversFunction('theme_pimenko_regions')]
 final class lib_test extends \advanced_testcase {
     /**
      * Sets up the required environment for testing.
